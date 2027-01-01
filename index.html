@@ -518,9 +518,9 @@ function runXp(x){
   G.xp+=x;
   while(G.xp>=G.need){
     G.xp-=G.need;var old=stageOf(G.lvl);G.lvl++;G.need=Math.round(12+3*G.lvl);
-    var ns=S.pc>=0?old:stageOf(G.lvl);
+    var ns=stageOf(G.lvl);
     if(!G.inf&&G.lives<G.maxLives)G.lives++;
-    G.banner={text:ns>old?'🎉 진화! '+STG[ns]+' 공룡':'⬆ 레벨 '+G.lvl+' ! ❤️ +1',t:2.2};G.flash=ns>old?.8:.3;
+    G.banner={text:ns>old?evoMsg(ns):'⬆ 레벨 '+G.lvl+' ! ❤️ +1',t:2.2};G.flash=ns>old?.8:.3;
     fx(ns>old?'evolve':'levelup',W*.2,gyRun()-50*u,ns>old?300*u:180*u,.9);sfx(ns>old?'evolve':'levelup');
   }
 }
@@ -635,8 +635,9 @@ function nine(im,x,y,w,h,sb,db){
 }
 function runChar(){
   var k=S.pc>=0?CH[S.pc].k:'dino'+(stageOf(G.lvl)+1),im=IM[k];if(!im||!(im.complete&&im.naturalWidth))return null;
-  var h=(S.pc>=0?(k==='boss'?118:k.indexOf('dino')===0?DH[+k.slice(4)-1]:92):DH[stageOf(G.lvl)])*1.05*u;
-  return {im:im,h:h,w:h*im.naturalWidth/im.naturalHeight,flip:S.pc>=0&&CH[S.pc].f==='L'};
+  var st=stageOf(G.lvl),nd=S.pc>=0&&k.indexOf('dino')!==0,a=nd?(artOf(k,st)||im):im;
+  var h=(S.pc>=0?(k==='boss'?118:k.indexOf('dino')===0?DH[+k.slice(4)-1]:92):DH[st])*(nd?1+.13*st:1)*1.05*u;
+  return {im:a,h:h,w:h*ew(a)/eh(a),flip:S.pc>=0&&CH[S.pc].f==='L',st:nd?st:0};
 }
 function drawGate(gt){
   var gy=gyRun(),gx=gt.x,pw=22*u,gh=Math.min(180*u,gy-H*.44),open=gt.st==='open',t=G.t;
@@ -728,6 +729,7 @@ function runDraw(){
     g.rotate(G.py>0?Math.max(-.3,Math.min(.3,-G.pv*.00035/u)):run*.03);g.scale(1+run*.03,1-run*.04);
     if(G.inv>0&&Math.floor(G.t*12)%2)g.globalAlpha=.4;
     if(G.boost>0){g.shadowColor='#ffb01f';g.shadowBlur=(22+6*Math.sin(G.t*20))*u}
+    if(c.st>0)evoDeco(0,-c.h/2,c.w,c.h,c.st,G.t);
     if(c.flip)g.scale(-1,1);
     g.drawImage(c.im,-c.w/2,-c.h,c.w,c.h);g.restore();
     if(G.boost>0){g.save();g.globalCompositeOperation='lighter';var gr=g.createRadialGradient(px,py-c.h/2,4,px,py-c.h/2,c.h*.9);gr.addColorStop(0,'rgba(255,220,120,.35)');gr.addColorStop(1,'rgba(255,90,0,0)');g.fillStyle=gr;g.beginPath();g.arc(px,py-c.h/2,c.h*.9,0,6.283);g.fill();g.restore()}
@@ -942,6 +944,45 @@ function rollCards(){
 var BOSS_LVL=17;
 function needXp(l){return 5+l}
 function stageOf(l){return l>=15?4:l>=11?3:l>=7?2:l>=4?1:0}
+function isRobot(k){return k==='robotg'||k==='robotr'}
+function evoMsg(ns){if(S.pc<0)return '🎉 진화! '+STG[ns]+' 공룡';var c=CH[S.pc];if(c.k.indexOf('dino')===0)return '🎉 진화! '+STG[ns]+' 공룡';if(isRobot(c.k))return ns>=4?'🤖 슈퍼 4단 합체!!':'🤖 '+(ns+1)+'단 합체!';return '🎉 진화! '+c.n+' '+['','★','★★','★★★','👑'][ns]}
+function ew(e){return e.naturalWidth||e.width}function eh(e){return e.naturalHeight||e.height}
+var TINT={},FUSE={};
+function tintOf(id,im,deg){
+  if(TINT[id])return TINT[id];var w=ew(im),h=eh(im),c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.drawImage(im,0,0);
+  try{var d=x.getImageData(0,0,w,h),p=d.data;
+    for(var i=0;i<p.length;i+=4){if(!p[i+3])continue;var r=p[i]/255,gg=p[i+1]/255,b=p[i+2]/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),l=(mx+mn)/2,dl=mx-mn,hh=0,ss=0;
+      if(dl>0){ss=l>.5?dl/(2-mx-mn):dl/(mx+mn);hh=mx===r?((gg-b)/dl+(gg<b?6:0)):mx===gg?((b-r)/dl+2):((r-gg)/dl+4);hh*=60}
+      if(ss<.12){continue}
+      hh=(hh+deg+360)%360;var q=l<.5?l*(1+ss):l+ss-l*ss,pp=2*l-q;
+      var f=function(t){t=(t+360)%360/360*6;t=t<0?t+6:t;var tt=(t%6+6)%6;return tt<1?pp+(q-pp)*tt:tt<3?q:tt<4?pp+(q-pp)*(4-tt):pp};
+      var hu=hh/360;var f2=function(t){if(t<0)t+=1;if(t>1)t-=1;return t<1/6?pp+(q-pp)*6*t:t<1/2?q:t<2/3?pp+(q-pp)*(2/3-t)*6:pp};
+      p[i]=f2(hu+1/3)*255;p[i+1]=f2(hu)*255;p[i+2]=f2(hu-1/3)*255}
+    x.putImageData(d,0,0)}catch(e){}
+  return TINT[id]=c;
+}
+function fuseOf(k,st){
+  var id=k+st;if(FUSE[id])return FUSE[id];
+  if(!ok('robotg')||!ok('robotr'))return null;
+  var base=IM[k],other=IM[k==='robotg'?'robotr':'robotg'],gIm=IM.robotg,cols=[base,other,tintOf('rb',gIm,120),tintOf('ry',gIm,-60)],n=Math.min(4,st+1),w0=ew(base),h0=eh(base);
+  var W=Math.round(w0*(1+.42*(n-1))),H=Math.round(h0*1.1),c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+  var offs=[0,.42,-.42,.78],scs=[1,.82,.82,.68],ys=[0,.07,.07,.14];
+  for(var i=n-1;i>=0;i--){var sc=scs[i],dw=w0*sc,dh=h0*sc,cx=W/2+offs[i]*w0*1.0;x.drawImage(cols[i],cx-dw/2,H-dh-ys[i]*h0*0-(i?h0*ys[i]*.6:0),dw,dh)}
+  return FUSE[id]=c;
+}
+function artOf(k,st){
+  if(st>0){var ck=IM[k+'_e'+(st+1)];if(ck&&ck.complete&&ck.naturalWidth)return ck;
+    if(isRobot(k)){var rf=IM['robot_f'+(st+1)];if(rf&&rf.complete&&rf.naturalWidth)return rf;var f=fuseOf(k,st);if(f)return f}}
+  return ok(k)?IM[k]:null;
+}
+function evoDeco(cx,cy,w,h,st,t){
+  if(st<=0)return;var col=['','255,226,122','123,224,255','194,139,255','255,138,92'][st],R=Math.max(w,h)*.62;
+  g.save();g.globalCompositeOperation='lighter';var gr=g.createRadialGradient(cx,cy,R*.25,cx,cy,R);gr.addColorStop(0,'rgba('+col+','+(.22+.08*Math.sin(t*4))+')');gr.addColorStop(1,'rgba('+col+',0)');g.fillStyle=gr;g.beginPath();g.arc(cx,cy,R,0,6.283);g.fill();g.restore();
+  g.save();g.textAlign='center';g.textBaseline='middle';g.font=(14*u)+'px system-ui';
+  for(var i=0;i<Math.min(4,st);i++){var a=t*1.8+i*6.283/Math.min(4,st);g.fillText('✨',cx+Math.cos(a)*R*.95,cy+Math.sin(a)*R*.55)}
+  if(st>=3){g.font=(22*u)+'px system-ui';g.fillText('👑',cx,cy-h/2-8*u)}
+  g.restore();
+}
 function startGame(){
   if(S.fire==='vs')return vsStart();
   try{if(cam.fl&&cam.fl.setOptions)cam.fl.setOptions({numFaces:1})}catch(e){}
@@ -1075,8 +1116,8 @@ function gainXp(n){
   G.xp+=n;
   while(G.xp>=needXp(G.lvl)&&G.mode==='play'){
     G.xp-=needXp(G.lvl);var old=stageOf(G.lvl);G.lvl++;
-    var ns=S.pc>=0?old:stageOf(G.lvl);
-    G.banner={text:ns>old?'🎉 진화! '+STG[ns]+' 공룡':'⬆ 레벨 '+G.lvl,t:2.2};
+    var ns=stageOf(G.lvl);
+    G.banner={text:ns>old?evoMsg(ns):'⬆ 레벨 '+G.lvl,t:2.2};
     G.flash=ns>old?.8:.3;if(ns>old)G.evoT=.6;if(ns>old)fx('evolve',G.d.x,G.d.y,300*u,1.1);else fx('levelup',G.d.x,G.d.y,170*u,.8);burst(G.d.x,G.d.y,'#ffe27a',ns>old?40:18,true);
     sfx(ns>old?'evolve':'levelup');
     G.picks=rollCards();
@@ -1300,9 +1341,9 @@ function drawBgProc(){
   for(var c=0;c<5;c++){var cx=((c*340-sc*.35*(1+c%2*.5))%(W+200)+W+200)%(W+200)-100,cy=H*.12+c*H*.07;ell(cx,cy,46*u,16*u,'rgba(255,255,255,.5)');ell(cx+26*u,cy-8*u,30*u,14*u,'rgba(255,255,255,.5)')}
 }
 var DH=[64,72,84,98,118],MO=[[.95,.4],[.95,.4],[.95,.3],[.96,.27],[.96,.25]];
-function stName(){return S.pc>=0?CH[S.pc].n:STG[stageOf(G.lvl)]+' 공룡'}
+function stName(){return S.pc>=0?CH[S.pc].n+(CH[S.pc].k.indexOf('dino')===0?'':['','★','★★','★★★','👑'][stageOf(G.lvl)]):STG[stageOf(G.lvl)]+' 공룡'}
 function pcKey(st){return S.pc>=0?CH[S.pc].k:'dino'+(st+1)}
-function dinoBox(st){var k=pcKey(st),h=(S.pc>=0?(k==='boss'?118:k.indexOf('dino')===0?DH[+k.slice(4)-1]:92):DH[st])*u;return {h:h,w:ok(k)?h*IM[k].naturalWidth/IM[k].naturalHeight:h*1.1}}
+function dinoBox(st){var k=pcKey(st),nd=S.pc>=0&&k.indexOf('dino')!==0,h=(S.pc>=0?(k==='boss'?118:k.indexOf('dino')===0?DH[+k.slice(4)-1]:92):DH[st])*(nd?1+.13*st:1)*u,a=nd?artOf(k,st):(ok(k)?IM[k]:null);return {h:h,w:a?h*ew(a)/eh(a):h*1.1}}
 function bobY(){return G?Math.sin(G.t*5)*3*u:0}
 function mouthPos(){var st=stageOf(G.lvl),b=dinoBox(st),mo=S.pc>=0&&CH[S.pc].f==='L'?[.95,.5]:MO[S.pc>=0&&CH[S.pc].k.indexOf('dino')===0?+CH[S.pc].k.slice(4)-1:st];return {x:G.d.x+(mo[0]-.5)*b.w,y:G.d.y+(mo[1]-.5)*b.h+bobY()}}
 function drawDino(x,y,stage,t,open,inv){
@@ -1310,10 +1351,12 @@ function drawDino(x,y,stage,t,open,inv){
   if(!ok(k))return drawDinoProc(x,y,stage,t,open,inv);
   var b=dinoBox(stage),pop=G&&G.evoT>0?1+.25*Math.sin(Math.PI*(1-G.evoT/.6)):1;
   var tilt=Math.max(-.25,Math.min(.25,(G.d.ty-G.d.y)*.004));
+  var nd=S.pc>=0&&k.indexOf('dino')!==0,art=nd?(artOf(k,stage)||IM[k]):IM[k];
   g.save();g.translate(x,y+bobY());g.rotate(tilt);g.scale(pop,pop);
+  if(nd&&stage>0)evoDeco(0,0,b.w,b.h,stage,t);
   if(inv>0&&Math.floor(t*12)%2)g.globalAlpha=.4;
   if(S.pc>=0&&CH[S.pc].f==='L')g.scale(-1,1);
-  g.drawImage(IM[k],-b.w/2,-b.h/2,b.w,b.h);
+  g.drawImage(art,-b.w/2,-b.h/2,b.w,b.h);
   g.restore();
   if(open&&G&&G.mode==='play'){
     var mp=mouthPos(),gl=(10+4*Math.sin(t*30))*u;g.globalCompositeOperation='lighter';
