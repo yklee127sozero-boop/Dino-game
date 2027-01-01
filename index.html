@@ -475,6 +475,7 @@ function runStart(){
      ws:0,boost:0,boostMax:1,inv:0,nw:0,ns:0,recent:[],trail:0,muteUntil:0,done:{}};
   S.mode='game';ui.style.display='none';goFull();actx();if(ac&&ac.state==='suspended')ac.resume();sfx('start');
   startSpeech();
+  if(S.far){if(!cam.on)startCam();try{if(cam.hl&&cam.hl.setOptions)cam.hl.setOptions({numHands:2})}catch(e){}}
 }
 function doJump(){if(!G||G.mode!=='play')return;G.jf=.5;if(G.py>0.5){G.jq=.4;return}G.pv=800*u;G.py=1;G.lastJ=G.t;beep(520,.09,'square',.05);setTimeout(function(){beep(780,.1,'square',.05)},60);burst(G.px0||W*.2,gyRun(),'#fff',6)}
 function gyRun(){return H*.82}
@@ -566,9 +567,17 @@ function runUpdate(dt){
   G.t+=dt;tickFx(dt);G.flash=Math.max(0,G.flash-dt);G.shake=Math.max(0,G.shake-dt);
   if(G.banner){G.banner.t-=dt;if(G.banner.t<=0)G.banner=null}
   var now=performance.now(),gy=gyRun(),px=W*.2;G.px0=px;
+  if(S.far&&G.mode==='play'){
+    var nowH=performance.now(),up=false;
+    if(G.hands&&nowH-(G.handT||0)<500){
+      var asp2=(vid.videoHeight&&vid.videoWidth)?vid.videoHeight/vid.videoWidth:.75,fw2=Math.max(.05,cam.fw||.2),haveF=cam.ok;
+      G.hands.forEach(function(h){if(haveF?((cam.ny-h.y)*asp2/fw2>.7):(h.y<.3))up=true});
+    }
+    if(up){if(!G.hupOn)doJump();G.hupOn=true;G.hupT=G.t}else if(G.hupOn&&G.t-(G.hupT||0)>.3)G.hupOn=false;
+  }
   if(G.jq>0){G.jq-=dt;if(G.py<=0&&G.mode==='play'){G.jq=0;doJump()}}
   G.jf=Math.max(0,(G.jf||0)-dt);
-  if(G.mode==='cal'){G.cal-=dt;if(G.cal<=0){G.mode='play';G.banner={text:'🏃 출발! 화면을 톡 눌러요',t:1.6};sfx('go')}}
+  if(G.mode==='cal'){G.cal-=dt;if(G.cal<=0){G.mode='play';G.banner={text:S.far?'🏃 출발! 두 손을 번쩍!':'🏃 출발! 화면을 톡 눌러요',t:1.6};sfx('go')}}
   /* physics */
   if(G.py>0||G.pv>0){G.pv-=2300*u*dt;G.py+=G.pv*dt;if(G.py<=0){G.py=0;G.pv=0;burst(px,gy,'#e8d9b0',5)}}
   G.inv=Math.max(0,G.inv-dt);
@@ -727,12 +736,12 @@ function runDraw(){
   if(G.flash>0){g.fillStyle='rgba(255,255,255,'+Math.min(.6,G.flash)+')';g.fillRect(0,0,W,H)}
   if(G.gate)drawSign(G.gate);
   drawHud();
-  if(G.mode==='play'&&!(G.gate&&G.gate.st==='wait')){g.textAlign='center';g.textBaseline='middle';g.font='bold '+(20*u)+'px system-ui,sans-serif';g.lineWidth=4;g.strokeStyle='#000a';g.fillStyle=G.jf>0?'#7bff9a':'rgba(255,255,255,.9)';var jt=G.jf>0?'⬆ JUMP!':'👆 화면을 톡! 누르면 점프';g.strokeText(jt,W/2,H*.88-(G.jf>0?6*u:0));g.fillText(jt,W/2,H*.88-(G.jf>0?6*u:0))}
+  if(G.mode==='play'&&!(G.gate&&G.gate.st==='wait')){g.textAlign='center';g.textBaseline='middle';g.font='bold '+(20*u)+'px system-ui,sans-serif';g.lineWidth=4;g.strokeStyle='#000a';g.fillStyle=G.jf>0?'#7bff9a':'rgba(255,255,255,.9)';var jt=G.jf>0?'⬆ JUMP!':(S.far?'🙌 두 손을 위로! 점프':'👆 화면을 톡! 누르면 점프');g.strokeText(jt,W/2,H*.88-(G.jf>0?6*u:0));g.fillText(jt,W/2,H*.88-(G.jf>0?6*u:0))}
   if(G.boost>0){var bw=Math.min(W*.3,240*u),bx=W/2-bw/2,by=H*.07+0;g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-999,-999,0,0)}
   if(G.banner){g.textAlign='center';g.textBaseline='middle';g.font='bold '+(40*u)+'px system-ui,sans-serif';g.strokeStyle='#000a';g.lineWidth=7;g.fillStyle='#ffe27a';g.strokeText(G.banner.text,W/2,H*.55);g.fillText(G.banner.text,W/2,H*.55)}
   if(G.mode==='cal'){
     g.fillStyle='rgba(10,14,40,.5)';g.fillRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
-    g.font='bold '+(24*u)+'px system-ui,sans-serif';g.fillText('👆 화면을 톡! 누르면 점프해요',W/2,H*.36);
+    g.font='bold '+(24*u)+'px system-ui,sans-serif';g.fillText(S.far?'🙌 멀리서 두 손을 번쩍! 들면 점프해요':'👆 화면을 톡! 누르면 점프해요',W/2,H*.36);
     g.fillStyle='#fff';g.font='bold '+(80*u)+'px system-ui,sans-serif';g.fillText(Math.max(1,Math.ceil(G.cal)),W/2,H*.62);
   }
   drawPip();
@@ -761,7 +770,7 @@ function renderLobby(){
    '<div class="row"><span class="l">캐릭터</span><div class="chs"><button data-pc="-1" class="'+(S.pc<0?'on':'')+'" style="flex:0 0 auto;min-height:0;padding:3px 8px;font-size:13px">기본(진화)</button>'+CH.map(function(c,i){return '<button class="ch'+(S.pc===i?' p1':'')+'" data-pc="'+i+'" title="'+c.n+'"><img src="'+((window.__A||{})[c.k]||'')+'" alt=""></button>'}).join('')+'</div></div>'+
    '<div class="row"><span class="l">난이도</span><button data-e="1" class="'+(S.easy===1?'on':'')+'">쉬움</button><button data-e="0" class="'+(S.easy===0?'on':'')+'">보통</button><span class="l" style="min-width:0;margin-left:12px">❤️ 하트</span><button data-h="0" class="'+(S.hearts===0?'on':'')+'">기본</button><button data-h="5" class="'+(S.hearts===5?'on':'')+'">5</button><button data-h="10" class="'+(S.hearts===10?'on':'')+'">10</button><button data-h="99" class="'+(S.hearts===99?'on':'')+'">∞</button></div>'+
    (S.fire==='run'?themeRow():'<div class="row"><span class="l">코 감도</span><button data-s="0" class="'+(S.sens===0?'on':'')+'">낮음</button><button data-s="1" class="'+(S.sens===1?'on':'')+'">보통</button><button data-s="2" class="'+(S.sens===2?'on':'')+'">높음</button><span class="l" style="min-width:0;margin-left:12px">📏 거리</span><button data-d="0" class="'+(!S.far?'on':'')+'">가까이</button><button data-d="1" class="'+(S.far?'on':'')+'">멀리(TV 앞)</button></div>')+
-   '<div class="row"><button id="cam">📷 카메라 켜기</button>'+(S.fire==='word'?'<button id="say" class="'+(S.say?'on':'')+'">🔊 단어 읽어주기</button><button id="mictest">🎤 마이크 테스트</button>':'')+'<button id="mir" class="'+(S.mirror?'on':'')+'">좌우반전</button>'+(FSOK?'<button id="fs">전체화면</button>':'')+'</div>'+
+   '<div class="row">'+(S.fire==='run'?'<span class="l">점프</span><button data-d="0" class="'+(!S.far?'on':'')+'">👆 터치</button><button data-d="1" class="'+(S.far?'on':'')+'">🙌 멀리서 두 손 들기</button>':'')+'<button id="cam">📷 카메라 켜기</button>'+(S.fire==='word'?'<button id="say" class="'+(S.say?'on':'')+'">🔊 단어 읽어주기</button><button id="mictest">🎤 마이크 테스트</button>':'')+'<button id="mir" class="'+(S.mirror?'on':'')+'">좌우반전</button>'+(FSOK?'<button id="fs">전체화면</button>':'')+'</div>'+
    '<p class="mut" id="camst">'+esc(cam.msg)+'</p>'+
    (FSOK?'':'<p class="mut">📱 아이폰은 사파리 공유 버튼 → <b>홈 화면에 추가</b> 후 그 아이콘으로 열면 전체화면이 돼요.</p>')+
    '<p class="mut">최고 기록 '+best.score+'점 · 최고 Lv.'+best.lvl+(learnedN()?' · 📖 배운 단어 '+learnedN()+'개':'')+'</p>'+
@@ -859,6 +868,9 @@ function isFist(lm){
   return cur(8,6)&&cur(12,10)&&n>=3;
 }
 window.__isV=isV;window.__isFist=isFist;window.__cam=cam;
+function detectHandsRun(){
+  try{var r=cam.hl.detectForVideo(vid,performance.now());G.hands=(r.landmarks||[]).map(function(lm){return {y:lm[9].y}});G.handT=performance.now()}catch(e){}
+}
 function detectHand(){
   try{
     var r=cam.hl.detectForVideo(vid,performance.now());
@@ -871,7 +883,8 @@ function detectHand(){
 function detect(){
   if(!cam.on||!cam.fl||vid.readyState<2||vid.currentTime===cam.lastT)return;
   cam.lastT=vid.currentTime;cam.tick++;
-  if(G&&G.mode==='pick'&&cam.hl){detectHand()}
+  if(G&&G.run&&S.far){if(cam.hl&&cam.tick%2===0)detectHandsRun();else detectFace()}
+  else if(G&&G.mode==='pick'&&cam.hl){detectHand()}
   else{cam.hand.ok=false;if(cam.tick%2===0||(G&&(G.vs||G.run)))detectFace()}
 }
 var RANGE=[.6,.4,.28]; /* in face-widths, so it works at any distance */
