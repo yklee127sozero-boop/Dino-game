@@ -476,7 +476,7 @@ function runStart(){
   S.mode='game';ui.style.display='none';goFull();actx();if(ac&&ac.state==='suspended')ac.resume();sfx('start');
   startSpeech();
 }
-function doJump(){if(!G||G.mode!=='play')return;if(G.py>0.5){G.jq=.4;return}G.pv=800*u;G.py=1;G.lastJ=G.t;beep(520,.09,'square',.05);setTimeout(function(){beep(780,.1,'square',.05)},60);burst(G.px0||W*.2,gyRun(),'#fff',6)}
+function doJump(){if(!G||G.mode!=='play')return;G.jf=.5;if(G.py>0.5){G.jq=.4;return}G.pv=800*u;G.py=1;G.lastJ=G.t;beep(520,.09,'square',.05);setTimeout(function(){beep(780,.1,'square',.05)},60);burst(G.px0||W*.2,gyRun(),'#fff',6)}
 function gyRun(){return H*.82}
 function pickGate(){
   var L=G.lvl,sent=G.gn>0&&Math.random()<Math.min(.62,.38+.03*L),gt;
@@ -528,11 +528,6 @@ function runSpeech(ev){
   var gt=G.gate,now=performance.now();
   for(var i=ev.resultIndex;i<ev.results.length;i++){
     var res=ev.results[i];V.heard=String(res[0].transcript).trim().toLowerCase().split(/\s+/).slice(-3).join(' ');V.heardT=now;V.hearT=now;
-    if(now>=G.muteUntil){
-      var jn=0;for(var jj=0;jj<res.length;jj++){var c=toks(res[jj].transcript).filter(isJump).length;if(c>jn)jn=c}
-      var jk=(V.sid||0)+':'+i;
-      if(jn>(G.jc[jk]||0)){G.jc[jk]=jn;G.jf=.6;doJump();if(!gt||gt.st==='open'){try{if(V.on&&V.rec)V.rec.abort()}catch(e){}}}
-    }
     if(!gt||gt.st==='open'||now<G.muteUntil)continue;
     var best=[];
     for(var j=0;j<res.length;j++){
@@ -573,7 +568,7 @@ function runUpdate(dt){
   var now=performance.now(),gy=gyRun(),px=W*.2;G.px0=px;
   if(G.jq>0){G.jq-=dt;if(G.py<=0&&G.mode==='play'){G.jq=0;doJump()}}
   G.jf=Math.max(0,(G.jf||0)-dt);
-  if(G.mode==='cal'){G.cal-=dt;if(G.cal<=0){G.mode='play';G.banner={text:'🏃 출발! “점프!” 외치기',t:1.6};sfx('go')}}
+  if(G.mode==='cal'){G.cal-=dt;if(G.cal<=0){G.mode='play';G.banner={text:'🏃 출발! 화면을 톡 눌러요',t:1.6};sfx('go')}}
   /* physics */
   if(G.py>0||G.pv>0){G.pv-=2300*u*dt;G.py+=G.pv*dt;if(G.py<=0){G.py=0;G.pv=0;burst(px,gy,'#e8d9b0',5)}}
   G.inv=Math.max(0,G.inv-dt);
@@ -732,12 +727,12 @@ function runDraw(){
   if(G.flash>0){g.fillStyle='rgba(255,255,255,'+Math.min(.6,G.flash)+')';g.fillRect(0,0,W,H)}
   if(G.gate)drawSign(G.gate);
   drawHud();
-  if(G.mode==='play'&&!(G.gate&&G.gate.st==='wait')){g.textAlign='center';g.textBaseline='middle';g.font='bold '+(20*u)+'px system-ui,sans-serif';g.lineWidth=4;g.strokeStyle='#000a';g.fillStyle=G.jf>0?'#7bff9a':'rgba(255,255,255,.9)';var jt=G.jf>0?'⬆ JUMP!':'🗣️ “Jump!” 라고 외쳐요';g.strokeText(jt,W/2,H*.88-(G.jf>0?6*u:0));g.fillText(jt,W/2,H*.88-(G.jf>0?6*u:0))}
+  if(G.mode==='play'&&!(G.gate&&G.gate.st==='wait')){g.textAlign='center';g.textBaseline='middle';g.font='bold '+(20*u)+'px system-ui,sans-serif';g.lineWidth=4;g.strokeStyle='#000a';g.fillStyle=G.jf>0?'#7bff9a':'rgba(255,255,255,.9)';var jt=G.jf>0?'⬆ JUMP!':'👆 화면을 톡! 누르면 점프';g.strokeText(jt,W/2,H*.88-(G.jf>0?6*u:0));g.fillText(jt,W/2,H*.88-(G.jf>0?6*u:0))}
   if(G.boost>0){var bw=Math.min(W*.3,240*u),bx=W/2-bw/2,by=H*.07+0;g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-999,-999,0,0)}
   if(G.banner){g.textAlign='center';g.textBaseline='middle';g.font='bold '+(40*u)+'px system-ui,sans-serif';g.strokeStyle='#000a';g.lineWidth=7;g.fillStyle='#ffe27a';g.strokeText(G.banner.text,W/2,H*.55);g.fillText(G.banner.text,W/2,H*.55)}
   if(G.mode==='cal'){
     g.fillStyle='rgba(10,14,40,.5)';g.fillRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
-    g.font='bold '+(24*u)+'px system-ui,sans-serif';g.fillText('🎤 “점프!” 라고 외쳐요',W/2,H*.36);
+    g.font='bold '+(24*u)+'px system-ui,sans-serif';g.fillText('👆 화면을 톡! 누르면 점프해요',W/2,H*.36);
     g.fillStyle='#fff';g.font='bold '+(80*u)+'px system-ui,sans-serif';g.fillText(Math.max(1,Math.ceil(G.cal)),W/2,H*.62);
   }
   drawPip();
@@ -761,7 +756,7 @@ $('#bset').addEventListener('click',function(){openPanel('set')});
 function renderLobby(){
   if(S.fire==='vs')return renderVsLobby();
   var h='<div class="card"><h1>🦖 불꽃 공룡 모험</h1>'+
-   (S.fire==='run'?'<p class="mut">🏃 <b>“점프!” 라고 외치면</b> 뛰어요. 길이 막히면 <b>영어 단어·문장을 소리 내어 읽어</b> 문을 열어요. 읽으면 슈퍼 모드! 문장은 경험치가 더 커요. 🎤 마이크를 허락해 주세요.</p>':S.fire==='word'?'<p class="mut">몬스터 위의 <b>영어 단어를 소리 내어 읽으면</b> 불이 날아가 맞혀요! 🎤 마이크를 허락해 주세요. 몬스터를 누르면 단어를 들려줘요. 목숨은 ❤️ 3개, Lv.17이 되면 보스 👹가 나타나요!</p>':'<p class="mut">코로 공룡을 움직이고, <b>입을 크게 벌리면</b> 불을 뿜어요! 몬스터를 물리치면 레벨업하고 진화해요. 목숨은 ❤️ 3개예요. Lv.17이 되면 마지막 보스 👹가 나타나요!</p>')+
+   (S.fire==='run'?'<p class="mut">🏃 <b>화면을 톡 누르면</b> 점프해요. 길이 막히면 <b>영어 단어·문장을 소리 내어 읽어</b> 문을 열어요. 읽으면 슈퍼 모드! 문장은 경험치가 더 커요. 🎤 마이크를 허락해 주세요.</p>':S.fire==='word'?'<p class="mut">몬스터 위의 <b>영어 단어를 소리 내어 읽으면</b> 불이 날아가 맞혀요! 🎤 마이크를 허락해 주세요. 몬스터를 누르면 단어를 들려줘요. 목숨은 ❤️ 3개, Lv.17이 되면 보스 👹가 나타나요!</p>':'<p class="mut">코로 공룡을 움직이고, <b>입을 크게 벌리면</b> 불을 뿜어요! 몬스터를 물리치면 레벨업하고 진화해요. 목숨은 ❤️ 3개예요. Lv.17이 되면 마지막 보스 👹가 나타나요!</p>')+
    '<div class="row"><span class="l">모드</span><button data-f="auto" class="'+(S.fire==='auto'?'on':'')+'">자동 발사</button><button data-f="mouth" class="'+(S.fire==='mouth'?'on':'')+'">입 벌리면 발사</button><button data-f="word" class="'+(S.fire==='word'?'on':'')+'">📖 영어 단어</button><button data-f="run" class="'+(S.fire==='run'?'on':'')+'">🏃 점프 러너</button><button data-f="vs">⚔️ 대전</button></div>'+
    '<div class="row"><span class="l">캐릭터</span><div class="chs"><button data-pc="-1" class="'+(S.pc<0?'on':'')+'" style="flex:0 0 auto;min-height:0;padding:3px 8px;font-size:13px">기본(진화)</button>'+CH.map(function(c,i){return '<button class="ch'+(S.pc===i?' p1':'')+'" data-pc="'+i+'" title="'+c.n+'"><img src="'+((window.__A||{})[c.k]||'')+'" alt=""></button>'}).join('')+'</div></div>'+
    '<div class="row"><span class="l">난이도</span><button data-e="1" class="'+(S.easy===1?'on':'')+'">쉬움</button><button data-e="0" class="'+(S.easy===0?'on':'')+'">보통</button><span class="l" style="min-width:0;margin-left:12px">❤️ 하트</span><button data-h="0" class="'+(S.hearts===0?'on':'')+'">기본</button><button data-h="5" class="'+(S.hearts===5?'on':'')+'">5</button><button data-h="10" class="'+(S.hearts===10?'on':'')+'">10</button><button data-h="99" class="'+(S.hearts===99?'on':'')+'">∞</button></div>'+
